@@ -1,0 +1,41 @@
+# Repositório de atualizações (APT)
+
+Pacotes próprios do Doors OS (identificação, tema, ícones, papéis de parede, Digitação...) em
+https://1tbps.github.io/doors-os-apt/ (repositório `1tbps/doors-os-apt`, GitHub Pages), o mesmo para todas as
+versões do Doors: `pool/comum` tem os pacotes que servem a todas, `pool/forky` os só deste Debian
+(doors-release, doors-kwin-*) e `dists/forky` o índice assinado (comum + forky).
+As máquinas instaladas o recebem pelo pacote `doors-release`, que traz a chave
+(`/usr/share/keyrings/doors-archive-keyring.pgp`) e o `/etc/apt/sources.list.d/doors.sources`.
+Os demais pacotes vêm dos repositórios oficiais do Debian.
+
+Quem publica aqui:
+- **doors-componentes** (Digitação, etiqueta, Corporativo, tema, papéis de parede, Plymouth, ícones
+  extras, Oh My Bash e os doors-kwin-*): **Actions > Publicar componentes** naquele repositório.
+  Como mandar uma mudança está no README dele.
+- **este repositório**, só o `doors-release`: suba `DOORS_VERSION` em `config/doors.env`, envie e rode
+  **Actions > Publicar doors-release**.
+
+A montagem da ISO instala os componentes do APT (`config/pacotes/doors.list`), então a ISO sai com o
+que estiver publicado. Para testar componentes antes de publicar: gere os .deb com o
+`scripts/empacotar.sh` do doors-componentes e monte a ISO com `DOORS_DEBS_EXTRA=<pasta>`.
+Os doors-kwin-* dependem da versão exata do KWin: se o Debian atualizar o Plasma, publique os
+componentes de novo antes de montar a ISO (senão ela sai sem cantos arredondados e botões redondos).
+
+**Sem o GitHub** (com a chave no computador e o doors-componentes ao lado deste repositório):
+`scripts/empacotar-release.sh /tmp/debs` e
+`../doors-componentes/scripts/apt-publicar.sh ../doors-componentes/destinos/debian-forky.env /tmp/debs --da-distribuicao`
+(precisa de `gpg` e `dpkg-scanpackages`; no Mac, `brew install gnupg dpkg`).
+
+## Chave de assinatura
+
+- Impressão digital: `1771 8F1E 1390 372C C6F3  BFD9 DB8C B1C4 B214 0324`, ed25519, **expira em 10/12/2029** (gerada em 11/12/2026).
+- Onde fica: segredo `DOORS_APT_CHAVE` do GitHub (usado pelo workflow) e cópia de reserva no Bitwarden
+  (nota segura, com o certificado de revogação). Num computador: `~/.local/share/doors-chaves`. **Nunca no git.**
+- Os workflows gravam no repositório APT com uma chave SSH só para isso (segredo `DOORS_APT_DEPLOY_KEY`,
+  deploy key com escrita no `doors-os-apt`). Os dois segredos ficam neste repositório e no
+  doors-componentes.
+- Renovar antes de expirar: `gpg --homedir ~/.local/share/doors-chaves/gnupg --quick-set-expire <fpr> 3y`,
+  copiar o `.pgp` novo para `packages/doors-release/raiz/usr/share/keyrings/`, atualizar o segredo
+  `DOORS_APT_CHAVE`, subir a versão e publicar.
+- Em caso de vazamento: publicar a revogação, gerar chave nova e distribuí-la num `doors-release`
+  assinado ainda com a antiga (se ela continuar confiável); senão, a chave nova vai à mão nas máquinas.

@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# Gera a ISO do Doors OS base Debian. Roda DENTRO do container de build
+# (scripts/builder.sh no Mac, ou o GitHub Actions). Só UEFI, com Secure Boot.
+#
+#   scripts/build.sh [edição]   edição = uma pasta de config/edicoes (padrão: kde)
+#
+# O que é comum a todas as edições fica em config/pacotes, config/includes e config/hooks;
+# o de cada área de trabalho, em config/edicoes/<edição> (pacotes.list, doors.list,
+# doors-se-houver.list, includes/ e hooks/, todos opcionais, e edicao.env).
+#
+#   /doors/repo   este repositório
+#   /doors/build  pasta de trabalho (apagada a cada build)
+#   /doors/isos   onde a ISO fica pronta
+set -euo pipefail
+R=${DOORS_REPO:-/doors/repo}; . "$R/config/doors.env"
+EDICAO=${1:-${DOORS_EDICAO:-kde}}; E=$R/config/edicoes/$EDICAO
+[ -f "$E/edicao.env" ] || { echo "edição desconhecida: $EDICAO (veja config/edicoes)" >&2; exit 1; }
+. "$E/edicao.env"
+W=${DOORS_WORK:-/doors/build}; CH=$W/chroot; IMG=$W/iso; OUT=${DOORS_OUT:-/doors/isos}
+NOME="doors-os-${DOORS_VERSION//\~/-}-$EDICAO-amd64"
+BASE=${DOORS_VERSION%%~*}; DEV=""
+case "$DOORS_VERSION" in *~dev*) DEV=" dev ${DOORS_VERSION##*~dev}" ;; esac
+NOME_BONITO="Doors OS $BASE $DOORS_CODENAME$DEV"        # ex.: Doors OS 26.10 Arco dev 1
+ROTULO="Doors OS $BASE $DOORS_CODENAME"
+
+etapa() { echo; echo "=== $(date +%H:%M:%S) $* ==="; }
+no_chroot() { chroot "$CH" /usr/bin/env DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 "$@"; }
+lista() { for f in "$@"; do [ -f "$f" ] && { grep -hv '^\s*\(#\|$\)' "$f" || true; }; done; true; }   # arquivos que não existem são pulados
+desmontar() { for m in dev/pts dev proc sys run; do umount -l "$CH/$m" 2>/dev/null || true; done; }
+
+etapa "1. Sistema base (Debian $DEBIAN_VERSION, $DEBIAN_SUITE)"
+desmontar
+mkdir -p "$W"; find "$W" -mindepth 1 -maxdepth 1 -exec rm -rf {} +   # $W pode ser um volume montado
+mkdir -p "$CH" "$IMG" "$OUT"
+script=/usr/share/debootstrap/scripts/$DEBIAN_SUITE
+[ -e "$script" ] || script=/usr/share/debootstrap/scripts/sid   # codinome novo que o debootstrap ainda não conhece
+debootstrap --arch=amd64 --variant=minbase --components=main,contrib,non-free,non-free-firmware \
+  "$DEBIAN_SUITE" "$CH" "$DEBIAN_MIRROR" "$script" \
+  || { echo "--- debootstrap.log ---"; tail -60 "$CH/debootstrap/debootstrap.log"; exit 1; }
+cat > "$CH/etc/apt/sources.list.d/debian.sources" <<S
+Types: deb
+URIs: $DEBIAN_MIRROR
+Suites: $DEBIAN_SUITE $DEBIAN_SUITE-updates
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.debian.org/debian-security
+Suites: $DEBIAN_SUITE-security
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+S
+rm -f "$CH/etc/apt/sources.list"
+mount --bind /dev "$CH/dev"; mount --bind /dev/pts "$CH/dev/pts"
+mount -t proc proc "$CH/proc"; mount -t sysfs sys "$CH/sys"; mount -t tmpfs tmpfs "$CH/run"
+trap desmontar EXIT
+cp /etc/resolv.conf "$CH/etc/resolv.conf" 2>/dev/null || echo "nameserver 1.1.1.1" > "$CH/etc/resolv.conf"
+# nenhum serviço sobe dentro do chroot durante o build
+printf '#!/bin/sh\nexit 101\n' > "$CH/usr/sbin/policy-rc.d"; chmod +x "$CH/usr/sbin/policy-rc.d"
+echo "doors" > "$CH/etc/hostname"
+
+etapa "2. Repositórios extras (Sublime, Chrome, Firefox)"
+cp -r --preserve=mode,timestamps,links "$R/config/includes/etc/apt/." "$CH/etc/apt/"
+mkdir -p "$CH/etc/apt/keyrings" "$CH/usr/share/keyrings"
+wget -qO "$CH/etc/apt/keyrings/sublimehq-pub.asc" https://download.sublimetext.com/sublimehq-pub.gpg
+wget -qO- https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor > "$CH/usr/share/keyrings/google-chrome.gpg"
+wget -qO "$CH/usr/share/keyrings/packages.mozilla.org.asc" https://packages.mozilla.org/apt/repo-signing-key.gpg
+
+etapa "3. Pacotes"
+no_chroot apt-get update
+no_chroot apt-get install -y ca-certificates
+no_chroot apt-get update   # de novo: os repositórios HTTPS (Sublime, Chrome, Firefox) só leem com os certificados instalados
+no_chroot apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold $(lista "$R"/config/pacotes/base.list "$E"/pacotes.list "$R"/config/pacotes/apps.list "$R"/config/pacotes/corporativo.list)
+for p in $(lista "$R/config/pacotes/remover.list"); do
+  no_chroot dpkg -s "$p" >/dev/null 2>&1 && no_chroot apt-get purge -y "$p" || true
+done
+no_chroot apt-get autoremove -y --purge
+# o Chrome cria o próprio arquivo de repositório; fica só o nosso
+rm -f "$CH/etc/apt/sources.list.d/google-chrome.list"
+# Identificação do Doors OS (os-release, issue) e repositório de atualizações (chave + doors.sources).
+# Com ele instalado, os componentes do Doors vêm do APT do Doors, como nas máquinas instaladas.
+deb=$("$R/scripts/empacotar-release.sh" "$CH/tmp/doors-debs")
+no_chroot dpkg -i "/tmp/doors-debs/$(basename "$deb")"
+no_chroot apt-get update
+# Componentes do Doors (repositório doors-componentes: Digitação, etiqueta, tema, papéis de parede...).
+# Digitação e Corporativo vêm instalados; o instalador remove se a pessoa desmarcar nos Opcionais.
+no_chroot apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold $(lista "$R/config/pacotes/doors.list" "$E/doors.list")
+# Componentes da edição que podem ainda não estar publicados para esta versão (na KDE, os
+# doors-kwin-*, que dependem da versão exata do KWin): sem eles a ISO sai, com aviso no log.
+# Para tê-los: Actions > Publicar componentes no doors-componentes, e monte de novo.
+for p in $(lista "$E/doors-se-houver.list"); do
+  no_chroot apt-get install -y --no-install-recommends "$p" \
+    || echo "AVISO: $p não está publicado para esta versão (ISO sai sem ele)" >&2
+done
+# Para testar componentes ainda não publicados: DOORS_DEBS_EXTRA=<pasta com .deb gerados pelo
+# scripts/empacotar.sh do doors-componentes>. Entram por cima dos do APT.
+if [ -n "${DOORS_DEBS_EXTRA:-}" ]; then
+  mkdir -p "$CH/tmp/doors-extra"; cp "$DOORS_DEBS_EXTRA"/*.deb "$CH/tmp/doors-extra/"
+  no_chroot sh -c 'apt-get install -y --allow-downgrades /tmp/doors-extra/*.deb'
+fi
+# Cópia do Doors Digitação e do Corporativo: quem desmarcar na instalação consegue
+# instalar depois pelo "Programas opcionais", mesmo sem internet.
+mkdir -p "$CH/var/lib/doors/pacotes"
+no_chroot sh -c 'cd /var/lib/doors/pacotes && apt-get download doors-digitacao doors-corporativo'
+for p in doors-digitacao doors-corporativo; do   # a versão de teste, se houver, no lugar da do APT
+  if ls "$CH"/tmp/doors-extra/"$p"_*.deb >/dev/null 2>&1; then
+    rm -f "$CH"/var/lib/doors/pacotes/"$p"_*.deb; cp "$CH"/tmp/doors-extra/"$p"_*.deb "$CH/var/lib/doors/pacotes/"
+  fi
+done
+rm -rf "$CH/tmp/doors-debs" "$CH/tmp/doors-extra"
+
+etapa "4. Arquivos do Doors (depois dos pacotes, para valerem os nossos)"
+cp -r --preserve=mode,timestamps,links "$R/config/includes/." "$CH/"   # sem copiar o dono: tudo fica do root
+[ -d "$E/includes" ] && cp -r --preserve=mode,timestamps,links "$E/includes/." "$CH/"   # os da edição por cima
+sed -i "s/@VERSION@/$BASE $DOORS_CODENAME$DEV/g" "$CH/etc/calamares/branding/doors/branding.desc"
+
+# garantia: nada do sistema pode ficar com outro dono (o sudo se recusa a funcionar)
+chown root:root "$CH" "$CH/etc" "$CH/usr" "$CH/usr/bin" "$CH/usr/lib" "$CH/usr/share" "$CH/etc/xdg" "$CH/etc/calamares"
+
+etapa "5. Hooks"
+for h in "$R"/config/hooks/*.chroot "$E"/hooks/*.chroot; do   # comuns, depois os da edição
+  [ -f "$h" ] || continue
+  echo "-- $(basename "$h")"; cp "$h" "$CH/tmp/hook"; no_chroot sh -e /tmp/hook; rm -f "$CH/tmp/hook"
+done
+
+etapa "6. Identificação do sistema"
+# Fica no pacote doors-release (etapa 3): ele desvia o os-release e o issue do base-files,
+# então as atualizações do Debian não devolvem o nome "Debian".
+grep PRETTY_NAME "$CH/usr/lib/os-release"
+
+etapa "7. Limpeza, initramfs e squashfs"
+no_chroot update-initramfs -c -k all 2>/dev/null || no_chroot update-initramfs -u -k all
+no_chroot apt-get clean
+rm -f "$CH/usr/sbin/policy-rc.d"
+rm -rf "$CH"/tmp/* "$CH"/var/lib/apt/lists/* "$CH"/var/cache/apt/*.bin "$CH"/var/log/*.log
+: > "$CH/etc/machine-id"; rm -f "$CH/var/lib/dbus/machine-id"
+rm -f "$CH"/etc/ssh/ssh_host_*   # cada computador gera as suas chaves do SSH
+ln -sf ../run/systemd/resolve/stub-resolv.conf "$CH/etc/resolv.conf"
+desmontar; trap - EXIT
+mkdir -p "$IMG/live" "$IMG/boot/grub" "$IMG/EFI/boot" "$IMG/.disk"
+cp "$(ls -1 "$CH"/boot/vmlinuz-* | sort -V | tail -1)" "$IMG/live/vmlinuz"
+cp "$(ls -1 "$CH"/boot/initrd.img-* | sort -V | tail -1)" "$IMG/live/initrd.img"
+chroot "$CH" dpkg-query -W --showformat='${Package} ${Version}\n' > "$IMG/live/filesystem.packages"
+du -sx --block-size=1 "$CH" | cut -f1 > "$IMG/live/filesystem.size"
+mksquashfs "$CH" "$IMG/live/filesystem.squashfs" -comp zstd -Xcompression-level 19 -noappend -wildcards -e 'proc/*' 'sys/*' 'dev/*' 'run/*' 'tmp/*'
+
+etapa "8. Boot UEFI com Secure Boot (shim e GRUB assinados pela Microsoft/Debian)"
+cp "$CH/usr/lib/shim/shimx64.efi.signed" "$IMG/EFI/boot/bootx64.efi"
+cp "$CH/usr/lib/shim/mmx64.efi.signed" "$IMG/EFI/boot/mmx64.efi"
+# gcdx64 = GRUB assinado do Debian para CD/pendrive: acha o disco pelo /.disk/info e lê /boot/grub/grub.cfg
+cp "$CH/usr/lib/grub/x86_64-efi-signed/gcdx64.efi.signed" "$IMG/EFI/boot/grubx64.efi"
+echo "$ROTULO \"${DOORS_CODENAME}\" - amd64 ($(date +%Y%m%d))" > "$IMG/.disk/info"
+cp -r "$CH/usr/share/grub/unicode.pf2" "$IMG/boot/grub/" 2>/dev/null || true
+cat > "$IMG/boot/grub/grub.cfg" <<G
+set timeout=5
+set default=0
+loadfont unicode
+set menu_color_normal=white/black
+set menu_color_highlight=black/light-gray
+
+menuentry "Experimentar ou instalar o $NOME_BONITO" {
+  set gfxpayload=keep
+  linux  /live/vmlinuz boot=live components quiet splash locales=pt_BR.UTF-8 keyboard-model=abnt2 keyboard-layouts=br,us keyboard-variants=,intl timezone=America/Sao_Paulo
+  initrd /live/initrd.img
+}
+menuentry "Doors OS (modo de segurança gráfico)" {
+  linux  /live/vmlinuz boot=live components nomodeset locales=pt_BR.UTF-8 keyboard-model=abnt2 keyboard-layouts=br,us keyboard-variants=,intl timezone=America/Sao_Paulo
+  initrd /live/initrd.img
+}
+menuentry "Configurações do firmware (UEFI)" {
+  fwsetup
+}
+G
+# imagem FAT da partição EFI do pendrive
+truncate -s 10M "$W/efiboot.img"
+mkfs.vfat -n DOORS_EFI "$W/efiboot.img" >/dev/null
+mmd -i "$W/efiboot.img" ::/EFI ::/EFI/boot
+mcopy -i "$W/efiboot.img" "$IMG/EFI/boot/bootx64.efi" "$IMG/EFI/boot/mmx64.efi" "$IMG/EFI/boot/grubx64.efi" ::/EFI/boot/
+
+etapa "9. ISO"
+xorriso -as mkisofs -r -V "${ROTULO:0:32}" -J -joliet-long -l -iso-level 3 \
+  -partition_offset 16 \
+  -append_partition 2 0xef "$W/efiboot.img" -appended_part_as_gpt \
+  -c /boot.catalog \
+  -e --interval:appended_partition_2:all:: -no-emul-boot \
+  -o "$OUT/$NOME.iso" "$IMG"
+(cd "$OUT" && sha256sum "$NOME.iso" > "$NOME.iso.sha256")
+ls -lh "$OUT/$NOME.iso"
+echo "ISO=$OUT/$NOME.iso"

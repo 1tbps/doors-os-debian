@@ -1,0 +1,58 @@
+# Doors OS — base Debian
+
+Distribuição Linux com KDE Plasma puro sobre o Debian testing, irmã do
+[Doors OS base Ubuntu](https://github.com/1tbps/doors-os-ubuntu): os mesmos componentes, o mesmo
+instalador e o mesmo repositório de atualizações.
+
+- Base: Debian testing (hoje o forky, futuro Debian 14), só amd64, Secure Boot ligado.
+- Versão: número do Debian + codinome de tipo de porta (14 **Arco**). Em desenvolvimento: `14~devN`.
+- KDE Plasma puro, Wayland padrão, BTRFS + Timeshift, Flatpak de fábrica.
+- Atualizações só pelo Discover; pacotes próprios no repositório APT único do Doors, `doors-os-apt`
+  (pasta `forky`).
+- Os componentes comuns às versões do Doors (Digitação, etiqueta, tema, papéis de parede,
+  Corporativo...) ficam no repositório [doors-componentes](https://github.com/1tbps/doors-componentes)
+  e chegam à ISO e às máquinas pelo APT. Aqui fica só o que é desta distribuição.
+
+As decisões completas estão em [`docs/decisoes.md`](docs/decisoes.md).
+
+## Estrutura
+
+| Caminho | Conteúdo |
+|---|---|
+| `config/doors.env` | versão, codinome e base do Debian (o único lugar a mudar a cada versão) |
+| `config/pacotes/` | listas de pacotes comuns a todas as edições: o que instalar e o que remover |
+| `config/includes/etc/apt/` | repositórios do Sublime, Chrome e Firefox |
+| `config/includes/etc/calamares/` | instalador (Calamares), com os opcionais |
+| `config/hooks/` | scripts comuns rodados dentro do sistema durante o build, em ordem numérica |
+| `config/edicoes/<edição>/` | o que é de cada área de trabalho (hoje só `kde`): `edicao.env`, `pacotes.list`, `doors.list`, `doors-se-houver.list`, `includes/` e `hooks/` (rodados depois dos comuns) |
+| `config/includes/` | arquivos copiados como estão para dentro do sistema |
+| `builder/` | ambiente de build em container (Docker) |
+| `.github/workflows/montar-iso.yml` | monta a ISO no GitHub e publica na Release |
+| `config/pacotes/doors.list` | componentes do Doors comuns a todas as edições (vêm do APT do Doors) |
+| `packages/doors-release` | identificação do sistema e repositório de atualizações |
+| `.github/workflows/publicar-pacotes.yml` | publica o doors-release no repositório APT ([como funciona](docs/repositorio-apt.md)) |
+| `scripts/build.sh [edição]` | gera a ISO (padrão: `kde`) |
+
+### Nova edição (GNOME, XFCE, Cinnamon...)
+
+Crie `config/edicoes/<nome>/` com `edicao.env` (`EDICAO_NOME="..."`) e o que for daquela área de
+trabalho: `pacotes.list` (ambiente, tela de login), `doors.list` (componentes dela), `includes/` e `hooks/`
+(tela de login e sessão, como em `edicoes/kde/hooks/0700-sessao-kde.chroot`). Acrescente o nome às
+opções do `.github/workflows/montar-iso.yml`. A ISO sai como `doors-os-<versão>-<edição>-amd64.iso`.
+
+## Montar a ISO
+
+**Pelo GitHub (de qualquer lugar, até pelo celular):** aba **Actions** > **Montar ISO** >
+**Run workflow**. Uns 40 minutos depois a ISO aparece em **Releases**, dividida em partes de
+até 1,9 GB (as instruções para juntar estão na própria Release). Cada envio de mudança no
+ramo `main` também monta uma ISO nova (para não montar, escreva [skip ci] na mensagem).
+
+**No computador (Docker):** no Terminal, dentro da pasta do repositório:
+
+```
+scripts/builder.sh
+```
+
+A ISO pronta fica em `~/Projetos/doors-os-debian-isos`.
+
+**Testar:** máquina virtual no UTM com UEFI e Secure Boot (a ISO só dá boot em UEFI).

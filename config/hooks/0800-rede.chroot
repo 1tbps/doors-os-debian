@@ -1,0 +1,12 @@
+#!/bin/sh
+# Rede: tudo com o NetworkManager. No Debian ele deixa de fora as placas do /etc/network/interfaces
+# (ifupdown); aqui não há placa lá (só o lo) e ele passa a gerenciar todas.
+set -e
+mkdir -p /etc/NetworkManager/conf.d
+cat > /etc/NetworkManager/conf.d/10-doors-gerenciar-tudo.conf <<'K'
+[ifupdown]
+managed=true
+K
+if [ -f /etc/network/interfaces ]; then
+  printf 'auto lo\niface lo inet loopback\n' > /etc/network/interfaces
+fi

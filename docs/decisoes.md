@@ -1,0 +1,24 @@
+Doors OS - Base Debian: distribuição Linux própria do Fernando, irmã do Doors OS base Ubuntu (doors-os-ubuntu).
+
+Regras de trabalho
+- Responder sempre em português, uma resposta por vez.
+- Testes em VM só depois de juntar um lote razoável de alterações.
+
+Base
+- Debian testing, com o codinome fixo (hoje forky, futuro Debian 14) para as máquinas não pularem sozinhas para o próximo testing quando o forky virar estável. Só amd64, kernel padrão do Debian (linux-image-amd64), Secure Boot ligado (shim e GRUB assinados do Debian).
+- Repositórios main, contrib, non-free e non-free-firmware (firmwares e driver da NVIDIA).
+- Versão: número do Debian + codinome de tipos de porta em ordem alfabética (14 Arco...). Em desenvolvimento: "14 Arco dev N" (pacotes 14~devN).
+- Sessão ao vivo pelo live-boot/live-config (usuário doors), no lugar do casper do Ubuntu.
+- Repositórios do Doors: doors-componentes (peças comuns às duas distribuições), doors-os-apt (pacotes das duas, GitHub Pages: pool/comum + pool/forky), doors-os-ubuntu e este. Só esses quatro.
+
+Sistema
+- O mesmo do Doors OS base Ubuntu: KDE Plasma puro, Wayland padrão, sessão X11 opcional, KRDP e xrdp; BTRFS (@ e @home) com Timeshift; Flatpak + Flathub; Google Chrome e Firefox (Mozilla) em .deb; Sublime Text; ABNT2 e EUA internacional; zram, impressoras e Bluetooth.
+- Sem Snap (o Debian não tem). Firefox da Mozilla, não o firefox-esr.
+- Fora do testing em dez/2026 (voltam quando o Debian devolver): hplip e printer-driver-all (impressoras HP: ficam os outros drivers), network-manager-sstp (a VPN SSTP fica só com o sstp-client).
+
+Edições
+- Estrutura pronta para outras áreas de trabalho (GNOME, XFCE, Cinnamon) em config/edicoes/<edição>; hoje só a KDE.
+
+Instalador (Calamares)
+- O mesmo do Doors OS base Ubuntu, copiando o sistema de /run/live/medium/live/filesystem.squashfs.
+- NVIDIA nos Opcionais: nvidia-driver do non-free (com DKMS; com Secure Boot ligado o módulo precisa ser registrado no MOK).
