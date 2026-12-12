@@ -3,6 +3,7 @@ Doors OS - Base Debian: distribuição Linux própria do Fernando, irmã do Door
 Regras de trabalho
 - Responder sempre em português, uma resposta por vez.
 - Testes em VM só depois de juntar um lote razoável de alterações.
+- Toda correção feita aqui vale também para o doors-os-ubuntu (e vice-versa), no mesmo trabalho: o que for comum às duas vai para o doors-componentes; o que for da distribuição, nas duas, respeitando as diferenças de base (veja CLAUDE.md).
 
 Base
 - Debian testing, com o codinome fixo (hoje forky, futuro Debian 14) para as máquinas não pularem sozinhas para o próximo testing quando o forky virar estável. Só amd64, kernel padrão do Debian (linux-image-amd64), Secure Boot ligado (shim e GRUB assinados do Debian).
