@@ -20,6 +20,8 @@ iproute2
 iputils-ping
 ca-certificates
 gnupg
+gpg
+gpg-agent
 curl
 console-setup
 locales
