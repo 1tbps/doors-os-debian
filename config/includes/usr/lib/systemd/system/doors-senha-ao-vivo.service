@@ -1,0 +1,14 @@
+# Sessão ao vivo do Doors OS (pendrive): usuário doorsos com a senha temporária "DoorsOS", nas três
+# distribuições do Doors (o live-config usa a senha "live"). Só no pendrive (boot=live).
+[Unit]
+Description=Doors OS: senha temporária da sessão ao vivo
+ConditionKernelCommandLine=boot=live
+After=live-config.service
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'getent passwd doorsos >/dev/null && echo doorsos:DoorsOS | chpasswd'
+
+[Install]
+WantedBy=multi-user.target
