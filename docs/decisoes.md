@@ -9,7 +9,7 @@ Base
 - Debian testing, com o codinome fixo (hoje forky, futuro Debian 14) para as máquinas não pularem sozinhas para o próximo testing quando o forky virar estável. Só amd64, kernel padrão do Debian (linux-image-amd64), Secure Boot ligado (shim e GRUB assinados do Debian).
 - Repositórios main, contrib, non-free e non-free-firmware (firmwares e driver da NVIDIA).
 - Versão: número do Debian + codinome de tipos de porta em ordem alfabética (14 Arco...). A mesma lista do Doors base Ubuntu, mas cada distribuição anda no seu ritmo (o Debian só muda de codinome quando muda de versão do Debian; o codinome não precisa coincidir com o do Ubuntu). O "forky" é o codinome do próprio Debian e só aparece no APT. Em desenvolvimento: "14 Arco dev N" (pacotes 14~devN).
-- Sessão ao vivo pelo live-boot/live-config (usuário doors), no lugar do casper do Ubuntu.
+- Sessão ao vivo pelo live-boot/live-config (usuário doorsos, senha doorsos), no lugar do casper do Ubuntu.
 - Repositórios do Doors: doors-componentes (peças comuns às duas distribuições), doors-os-apt (pacotes das duas, GitHub Pages: pool/comum + pool/forky), doors-os-ubuntu, doors-os-pop (a versão COSMIC, base Pop!_OS 26.04, decidida em 13/12/2026) e este. Só esses cinco.
 
 Sistema
@@ -21,6 +21,7 @@ Edições
 - Estrutura pronta para outras áreas de trabalho (GNOME, XFCE, Cinnamon) em config/edicoes/<edição>; hoje só a KDE.
 
 Instalador (Calamares)
+- Sessão ao vivo (pendrive): usuário doorsos, senha temporária doorsos e nome "Doors OS", iguais nas três distribuições (decidido em 18/12/2026; usuário em /etc/live/config.conf.d/doors.conf, senha pelo doors-senha-ao-vivo.service, que roda só no pendrive). Antes: usuário doors (live-config; o live-config usava a senha "live").
 - O mesmo do Doors OS base Ubuntu, copiando o sistema de /run/live/medium/live/filesystem.squashfs.
 - NVIDIA nos Opcionais: nvidia-driver do non-free (com DKMS; com Secure Boot ligado o módulo precisa ser registrado no MOK).
 - Entrada de boot na placa-mãe: "Doors OS (Debian)" e "Doors OS (Ubuntu)" (decidido em 12/12/2026), gravada pelo /usr/lib/doors/efi-nome depois do GRUB; o mesmo nome no BOOTX64.CSV do shim, regravado depois de cada apt. Pela variante e não pela versão, porque a entrada é gravada uma vez só e a versão muda nas atualizações. As atualizações do GRUB não mexem mais na placa-mãe (grub2/update_nvram false).
