@@ -52,6 +52,8 @@ grub-efi-amd64
 grub-theme-breeze
 grub-theme-starfield
 mokutil
+# confinamento de serviços (o kernel do Debian já liga o AppArmor)
+apparmor
 os-prober
 efibootmgr
 btrfs-progs

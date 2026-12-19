@@ -14,6 +14,8 @@ kde-config-gtk-style
 breeze-gtk-theme
 plasma-discover
 plasma-discover-backend-flatpak
+# atualizações de firmware (placa-mãe, SSD, periféricos) na Central de Programas, pelo fwupd
+plasma-discover-backend-fwupd
 dolphin
 konsole
 ark
@@ -127,6 +129,13 @@ qml6-module-qtqml-xmllistmodel
 qt6-image-formats-plugins
 qt6-translations-l10n
 remmina
+remmina-plugin-rdp
+remmina-plugin-secret
+remmina-plugin-vnc
+# OCR no Spectacle (texto da captura) e o cofre do Plasma Vault
+tesseract-ocr
+tesseract-ocr-por
+cryfs
 rfkill
 switcheroo-control
 udisks2
