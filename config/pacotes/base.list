@@ -18,6 +18,8 @@ pciutils
 usbutils
 iproute2
 iputils-ping
+# deixa o ping funcionar sem ser administrador (net.ipv4.ping_group_range); o iputils-ping só o recomenda
+linux-sysctl-defaults
 ca-certificates
 gnupg
 gpg
