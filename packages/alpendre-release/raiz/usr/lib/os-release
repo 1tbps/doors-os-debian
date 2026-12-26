@@ -1,0 +1,11 @@
+PRETTY_NAME="@NOME_BONITO@"
+NAME="Alpendre OS"
+VERSION_ID="@DEBIAN_VERSION@"
+VERSION="@ALPENDRE_VERSION@ (@ALPENDRE_CODENAME@)"
+VERSION_CODENAME=@DEBIAN_SUITE@
+ID=debian
+HOME_URL="https://github.com/1tbps/alpendre-os-debian"
+SUPPORT_URL="https://github.com/1tbps/alpendre-os-debian/issues"
+BUG_REPORT_URL="https://github.com/1tbps/alpendre-os-debian/issues"
+DEBIAN_CODENAME=@DEBIAN_SUITE@
+LOGO=alpendre-logo

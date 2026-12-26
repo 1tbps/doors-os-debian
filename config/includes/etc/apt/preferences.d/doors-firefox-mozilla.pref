@@ -1,4 +1,0 @@
-# Firefox sempre da Mozilla (o Debian só tem o firefox-esr, que o Doors não instala).
-Package: firefox*
-Pin: origin packages.mozilla.org
-Pin-Priority: 1000

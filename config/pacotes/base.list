@@ -44,7 +44,7 @@ amd64-microcode
 live-boot
 live-config
 live-config-systemd
-# cria o usuário doorsos da sessão ao vivo (sem ele o live-config não cria ninguém e a tela de login não aceita nada)
+# cria o usuário alpendreos da sessão ao vivo (sem ele o live-config não cria ninguém e a tela de login não aceita nada)
 user-setup
 initramfs-tools
 shim-signed

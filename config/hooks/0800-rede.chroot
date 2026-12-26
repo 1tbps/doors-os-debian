@@ -3,7 +3,7 @@
 # (ifupdown); aqui não há placa lá (só o lo) e ele passa a gerenciar todas.
 set -e
 mkdir -p /etc/NetworkManager/conf.d
-cat > /etc/NetworkManager/conf.d/10-doors-gerenciar-tudo.conf <<'K'
+cat > /etc/NetworkManager/conf.d/10-alpendre-gerenciar-tudo.conf <<'K'
 [ifupdown]
 managed=true
 K
